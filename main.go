@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"time"
 )
 
 func main() {
@@ -37,7 +38,23 @@ func main() {
 		}
 		conn.Flush()
 
-		<-r.Context().Done()
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ticker.C:
+				log.Println("SEND Heartbeat")
+				_, err := fmt.Fprint(w, "data: hello world\n\n")
+				if err != nil {
+					log.Println("Error sending data")
+					return
+				}
+				conn.Flush()
+			case <-r.Context().Done():
+				return
+			}
+		}
 	})
 
 	fs := http.FileServer(http.Dir("./static"))
